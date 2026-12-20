@@ -1,0 +1,61 @@
+# Render blueprint: New > Blueprint in the Render dashboard, pick this repo, fill in the secrets it asks for.
+# Full steps: docs/DEPLOY.md
+services:
+  - type: web
+    name: researchpilot
+    runtime: docker
+    plan: starter            # a persistent disk needs a paid plan; move to "standard" if it runs out of memory
+    region: singapore        # closest Render region to India
+    healthCheckPath: /health
+    disk:
+      name: data
+      mountPath: /data       # accounts, reports, chats, checkpoints and the vector index live here
+      sizeGB: 1
+    envVars:
+      - key: DATA_DIR
+        value: /data
+      - key: AUTH_ENABLED
+        value: "true"
+      - key: GUEST_MODE
+        value: "true"
+      - key: APP_BASE_URL    # the public address, e.g. https://researchpilot.onrender.com (used in e-mailed links)
+        sync: false
+      # The rest come from your .env. "sync: false" = Render asks for the value when you create the blueprint.
+      - key: LLM_PROVIDER
+        sync: false
+      - key: LLM_MODEL
+        sync: false
+      - key: LLM_FAST_MODEL
+        sync: false
+      - key: LLM_FALLBACK_PROVIDER
+        sync: false
+      - key: LLM_FALLBACK_MODEL
+        sync: false
+      - key: GOOGLE_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: SEARCH_PROVIDER
+        sync: false
+      - key: TAVILY_API_KEY
+        sync: false
+      - key: FIRECRAWL_API_KEY
+        sync: false
+      - key: LANGSMITH_TRACING
+        sync: false
+      - key: LANGSMITH_API_KEY
+        sync: false
+      - key: LANGSMITH_PROJECT
+        sync: false
+      - key: ADMIN_LOGIN
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: BREVO_SENDER_EMAIL
+        sync: false

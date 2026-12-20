@@ -1,0 +1,17 @@
+# Kept out of the image: secrets, local data, caches and files the server never reads.
+.env
+.git
+.venv
+.claude
+.vscode
+**/__pycache__
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.DS_Store
+data
+docs
+tests
+scrollcraft
+self_check_report.json
+evals/results/vectors
