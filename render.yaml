@@ -4,16 +4,21 @@ services:
   - type: web
     name: researchpilot
     runtime: docker
-    plan: starter            # a persistent disk needs a paid plan; move to "standard" if it runs out of memory
+    # Free plan: sleeps after 15 idle minutes (keep it awake with an uptime monitor on /health), 512 MB memory,
+    # and NO persistent disk: accounts, reports and chats are wiped on every deploy or restart.
+    # To keep them: plan "starter" plus the disk below (uncomment it), or MongoDB once the app supports it.
+    plan: free
     region: singapore        # closest Render region to India
     healthCheckPath: /health
-    disk:
-      name: data
-      mountPath: /data       # accounts, reports, chats, checkpoints and the vector index live here
-      sizeGB: 1
+    # disk:
+    #   name: data
+    #   mountPath: /data
+    #   sizeGB: 1
     envVars:
       - key: DATA_DIR
         value: /data
+      - key: RESEARCH_PARALLEL_SECTIONS   # one section at a time: less memory, fits the free plan better
+        value: "1"
       - key: AUTH_ENABLED
         value: "true"
       - key: GUEST_MODE

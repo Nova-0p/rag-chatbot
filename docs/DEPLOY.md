@@ -4,7 +4,10 @@ ResearchPilot needs a server that stays on and a disk that survives restarts: re
 background, and accounts, reports, chats and the search index are files under `DATA_DIR`. Render gives both.
 The repo has what it needs: `Dockerfile`, `.dockerignore` and `render.yaml` (a Render "blueprint").
 
-Cost: the Starter plan (about $7 a month) plus a 1 GB disk (about $0.25 a month). Free services cannot have a disk.
+`render.yaml` uses Render's **free plan**: $0, but it sleeps after 15 idle minutes (an uptime monitor calling
+`/health` every 5 minutes keeps it awake) and it has no disk, so accounts, reports and chats are wiped on every
+deploy or restart. The example reports are part of the code and always survive. To keep data, switch to the
+Starter plan (about $7 a month) and uncomment the disk in `render.yaml`.
 
 ## First deploy
 
