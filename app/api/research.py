@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 
+from app import guests
 from app.chat.guardrails import check_input
 from app.chat.memory import ConversationMemory
 from app.chat.router import small_talk
@@ -103,6 +104,7 @@ def list_reports(request: Request, service: ResearchService = Depends(get_servic
 def create_report(body: NewReport, request: Request, service: ResearchService = Depends(get_service)) -> dict[str, Any]:
     if len(service.active) >= MAX_ACTIVE_RUNS:
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Two reports are already running. Try again shortly.")
+    guests.charge(request, "reports")  # a guest may start only a few (app/guests.py)
     return service.create(body.topic, user_id_of(request))
 
 
@@ -147,6 +149,7 @@ def ask(
             raise HTTPException(
                 status.HTTP_429_TOO_MANY_REQUESTS, "Two reports are already running. Try again shortly."
             )
+        guests.charge(request, "reports")
         reply["report_id"] = service.create(result.text, user_id_of(request))["id"]
     if result.route is not Intake.BLOCKED:  # a blocked message is never replayed to a model later
         said = result.reply or f"I started a research report on: {result.text}"

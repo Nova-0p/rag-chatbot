@@ -160,6 +160,8 @@ code { font-family: var(--sc-font-mono); font-size: 0.86em; }
 .chip:active { translate: 0 1px; }
 .chip.is-on { color: var(--sc-accent); border-color: var(--sc-accent); }
 .qform__status { min-height: 1.4em; margin: var(--sc-3) 0 0; font: 400 12px/1.4 var(--sc-font-mono); color: var(--sc-ink-soft); }
+.qform__examples { margin: var(--sc-2) 0 0; font-size: var(--sc-t-sm); color: var(--sc-ink-soft); }
+.qform__examples a { color: var(--sc-accent); }
 
 .dimline { position: absolute; z-index: 5; right: 7vw; top: 10vh; width: 28px; height: 58vh; overflow: visible; }
 .dimline path { fill: none; stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
@@ -273,6 +275,10 @@ code { font-family: var(--sc-font-mono); font-size: 0.86em; }
 .askform textarea:focus { outline: 2px solid var(--sc-accent); outline-offset: 2px; }
 .askform__row { display: flex; align-items: center; gap: var(--sc-5); margin-top: var(--sc-4); }
 .askform__alt { font-size: var(--sc-t-sm); color: var(--sc-ink); }
+.ask__examples { margin-top: var(--sc-6); }
+.ask__examples ul { list-style: none; margin: var(--sc-2) 0 0; padding: 0; display: grid; gap: var(--sc-2); }
+.ask__examples a { color: var(--sc-accent); font-weight: 500; }
+.ask__examples span { display: block; font: 400 12px/1.4 var(--sc-font-mono); color: var(--sc-ink-soft); }
 .answer { margin-top: var(--sc-6); border-top: 1px solid var(--line); padding-top: var(--sc-5); }
 .colophon {
   display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--sc-3);

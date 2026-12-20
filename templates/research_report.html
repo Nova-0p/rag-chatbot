@@ -7,7 +7,7 @@
 <script src="{{ url_for('static', path='app/report.js') }}?v={{ static_v('app/report.js') }}" defer></script>
 {% endblock %}
 {% block body %}
-<div class="layout report" id="work" data-report="{{ report_id }}">
+<div class="layout report{% if read_only %} read-only{% endif %}" id="work" data-report="{{ report_id }}" data-api="{{ api_base }}"{% if read_only %} data-readonly="yes"{% endif %}>
   {% include "partials/sidebar.html" %}
 
   <main class="chat">
@@ -19,9 +19,9 @@
       <details class="menu" id="r-menu">
         <summary class="icon-btn" aria-label="Report actions" title="Report actions">{{ icon("chevron") }}</summary>
         <div class="menu-list">
-          <a href="/api/research/{{ report_id }}/export.md">{{ icon("file", 14) }}Download Markdown</a>
+          <a href="{{ api_base }}/export.md">{{ icon("file", 14) }}Download Markdown</a>
           <button type="button" data-print>{{ icon("external", 14) }}Print or save as PDF</button>
-          <button type="button" class="danger" data-delete>{{ icon("trash", 14) }}Delete report</button>
+          {% if not read_only %}<button type="button" class="danger" data-delete>{{ icon("trash", 14) }}Delete report</button>{% endif %}
         </div>
       </details>
       <button type="button" class="icon-btn panel-toggle" data-toggle="panel" aria-label="Show panel" title="Show panel">{{ icon("panel") }}</button>
@@ -29,6 +29,7 @@
 
     <div class="scroll" id="scroll">
       <div class="thread report-thread">
+        {% if read_only %}{% include "partials/example_banner.html" %}{% endif %}
         <h1>{{ topic }}</h1>
         <div class="report-meta" id="r-meta"></div>
 
@@ -72,7 +73,7 @@
         <button class="panel-tab" data-tab="sources">Sources</button>
         <button class="panel-tab" data-tab="analysis">Analysis</button>
         <button class="panel-tab" data-tab="conflicts">Conflicts</button>
-        <button class="panel-tab" data-tab="chat">Chat</button>
+        {% if not read_only %}<button class="panel-tab" data-tab="chat">Chat</button>{% endif %}
         <button class="panel-tab" data-tab="activity">Activity</button>
       </div>
       <button type="button" class="icon-btn panel-close" data-toggle="panel" aria-label="Hide panel">{{ icon("x") }}</button>

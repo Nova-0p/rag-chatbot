@@ -84,6 +84,13 @@ class SessionStore:
             self._write(session)
         return session
 
+    def set_owner(self, session_id: str, user_id: str | None) -> None:
+        """Hand a chat to another account (a guest who signs up keeps their chats)."""
+        with self._lock:
+            session = self.get(session_id)
+            session.user_id = user_id
+            self._write(session)
+
     def delete(self, session_id: str) -> None:
         with self._lock:
             path = self._path(session_id)

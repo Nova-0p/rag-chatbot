@@ -6,8 +6,15 @@
     <button type="button" class="icon-btn only-mobile" data-toggle="sidebar" aria-label="Close menu">{{ icon("x") }}</button>
   </div>
 
+  {% if signed_in is not defined or signed_in %}
   <a class="btn wide" href="/">{{ icon("plus") }}New report</a>
+  {% elif guest_mode %}
+  <form method="post" action="/auth/guest"><button class="btn wide" type="submit">{{ icon("plus") }}Try your own topic</button></form>
+  {% else %}
+  <a class="btn wide" href="/auth?mode=signup">{{ icon("plus") }}Create an account</a>
+  {% endif %}
 
+  {% if signed_in is not defined or signed_in %}
   <nav class="group sessions" aria-label="Reports">
     <h2 class="group-label">Reports</h2>
     {% for r in reports %}
@@ -42,8 +49,23 @@
       <button class="nav-link" type="submit" style="border:0;background:none;width:100%;cursor:pointer">{{ icon("plus", 14) }}New chat</button>
     </form>
   </nav>
+  {% endif %}
 
-  {% if show_documents %}
+  {% if examples %}
+  <nav class="group sessions short" aria-label="Example reports">
+    <h2 class="group-label">Examples</h2>
+    {% for e in examples %}
+      <div class="session-row">
+        <a class="session-link {% if read_only and e.id == report_id %}active{% endif %}" href="/examples/{{ e.id }}" title="{{ e.topic }}">
+          <span class="session-title">{{ e.topic }}</span>
+          {% if e.trust %}<span class="session-meta" title="Trust score">{{ (e.trust * 100)|round|int }}%</span>{% endif %}
+        </a>
+      </div>
+    {% endfor %}
+  </nav>
+  {% endif %}
+
+  {% if show_documents and not guest %}
   <section class="group">
     <h2 class="group-label">Documents</h2>
     <form class="dropzone" id="dropzone" hx-post="/ui/documents" hx-encoding="multipart/form-data"
@@ -64,12 +86,18 @@
     <a class="tour-link{% if on_evals %} active{% endif %}" href="/evals"{% if on_evals %} aria-current="page"{% endif %}>{{ icon("chart", 14) }}Evaluation</a>
     <a class="tour-link" href="/welcome">How it works {{ icon("external", 14) }}</a>
   </div>
+  {% if guest %}
+  <div class="guest-box">
+    <p><b>You're a guest.</b> {{ guest.reports_left }} of {{ guest.report_limit }} reports left. Your work is deleted after a few days unless you create an account; it comes with you when you do.</p>
+    <a class="btn primary small" href="/auth?mode=signup">Create an account</a>
+  </div>
+  {% endif %}
   {% if user %}
   <div class="account">
     <span class="account-avatar" aria-hidden="true">{{ (user.name or user.email)[:1]|upper }}</span>
-    <span class="account-text"><b>{{ user.name or user.email.split("@")[0] }}</b><small>{{ user.email }}</small></span>
+    <span class="account-text"><b>{{ user.name or user.email.split("@")[0] }}</b><small>{% if guest %}Guest session{% else %}{{ user.email }}{% endif %}</small></span>
     <form method="post" action="/auth/logout" data-confirm="Log out of ResearchPilot?"
-          data-confirm-text="You will need to sign in again to see your reports and chats." data-confirm-label="Log out">
+          data-confirm-text="{% if guest %}A guest cannot sign back in: your reports and chats will be gone. Create an account first to keep them.{% else %}You will need to sign in again to see your reports and chats.{% endif %}" data-confirm-label="Log out">
       <button class="icon-btn" type="submit" title="Log out" aria-label="Log out">{{ icon("logout") }}</button>
     </form>
   </div>

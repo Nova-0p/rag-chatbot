@@ -77,6 +77,16 @@ class SqliteUsers:
         sql = "UPDATE users SET verified_at = CURRENT_TIMESTAMP WHERE id = ? AND verified_at IS NULL"
         self._write(sql, (user_id,))
 
+    def guests_before(self, cutoff_iso: str, domain: str) -> list[str]:
+        """Guest accounts created before `cutoff_iso` (UTC, "YYYY-MM-DD HH:MM:SS", as CURRENT_TIMESTAMP writes)."""
+        sql = "SELECT id FROM users WHERE email LIKE ? AND created_at < ?"
+        with self.lock:
+            rows = self.db.execute(sql, (f"%{domain}", cutoff_iso)).fetchall()
+        return [row["id"] for row in rows]
+
+    def delete(self, user_id: str) -> None:
+        self._write("DELETE FROM users WHERE id = ?", (user_id,))
+
 
 class SqliteKV:
     def __init__(self, connection: sqlite3.Connection) -> None:

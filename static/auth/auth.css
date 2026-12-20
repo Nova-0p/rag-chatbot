@@ -130,3 +130,8 @@ body:not(.js)[data-mode="verify"] .panel[data-panel="verify"], body:not(.js)[dat
   .js [data-in] { opacity: 1; }
   .kbtn--primary::before { transition: none; }
 }
+
+/* "Continue as guest" (app/guests.py): one click, no form to fill */
+.desk-guest { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 22px; }
+.desk-guest > span { font-size: 14px; color: var(--pink-soft); }
+.desk-guest small { flex-basis: 100%; font-size: 13px; color: var(--pink-soft); }

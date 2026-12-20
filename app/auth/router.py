@@ -12,6 +12,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, Form, Request, Response, status
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
+from app import guests
 from app.auth.service import AuthError, AuthService, User
 
 COOKIE = "pilot_session"
@@ -31,8 +32,8 @@ def _wants_json(request: Request) -> bool:
     return "application/json" in request.headers.get("accept", "")
 
 
-def _set_cookie(response: Response, request: Request, token: str) -> None:
-    ttl = request.app.state.settings.session_ttl_days * 24 * 3600
+def _set_cookie(response: Response, request: Request, token: str, days: int | None = None) -> None:
+    ttl = (days or request.app.state.settings.session_ttl_days) * 24 * 3600
     response.set_cookie(
         COOKIE, token, max_age=ttl, httponly=True, samesite="lax", path="/", secure=request.url.scheme == "https"
     )
@@ -44,15 +45,24 @@ def _page(request: Request, mode: str, **ctx: Any) -> HTMLResponse:
     return templates.TemplateResponse(request, "auth.html", {"mode": mode, **ctx})
 
 
-def _done(request: Request, next_url: str, token: str | None = None, message: str = "") -> Response:
+def _done(
+    request: Request, next_url: str, token: str | None = None, message: str = "", days: int | None = None
+) -> Response:
     response: Response
     if _wants_json(request):
         response = JSONResponse({"ok": True, "next": next_url, "message": message})
     else:
         response = RedirectResponse(next_url, status_code=status.HTTP_303_SEE_OTHER)
     if token:
-        _set_cookie(response, request, token)
+        _set_cookie(response, request, token, days)
     return response
+
+
+def _keep_guest_work(request: Request, user_id: str) -> None:
+    """A guest who signs up or signs in keeps the reports and chats they made as a guest."""
+    guest = current_user(request)
+    if guest is not None and guest.guest and guest.id != user_id:
+        guests.adopt(request.app, guest.id, user_id)
 
 
 def _failed(request: Request, mode: str, error: str, **ctx: Any) -> Response:
@@ -61,11 +71,33 @@ def _failed(request: Request, mode: str, error: str, **ctx: Any) -> Response:
     return _page(request, mode, error=error, **ctx)
 
 
+def _guest_mode(request: Request) -> bool:
+    return bool(request.app.state.settings.guest_mode)
+
+
 @router.get("/auth", response_class=HTMLResponse)
 def auth_page(request: Request, mode: str = "signin") -> Response:
-    if current_user(request):
+    user = current_user(request)
+    if user and not user.guest:  # a guest comes here to create a real account
         return RedirectResponse("/", status_code=status.HTTP_303_SEE_OTHER)
-    return _page(request, mode if mode in ("signin", "signup", "forgot", "sent") else "signin")
+    mode = mode if mode in ("signin", "signup", "forgot", "sent") else "signin"
+    return _page(request, mode, guest_mode=_guest_mode(request), is_guest=bool(user))
+
+
+@router.post("/auth/guest")
+def start_guest(request: Request, auth: AuthService = Depends(get_auth)) -> Response:
+    """Continue as guest: a throwaway account, signed in at once, with a small budget (app/guests.py)."""
+    if not _guest_mode(request):
+        return _failed(request, "signin", "Guest access is switched off. Create an account instead.")
+    if current_user(request):
+        return _done(request, "/")
+    guests.purge_expired(request.app)  # tidy up guests whose time ran out, while we are here
+    days = request.app.state.settings.guest_ttl_days
+    try:
+        _, token = auth.start_guest(request.client.host if request.client else "unknown", days)
+    except AuthError as exc:
+        return _failed(request, "signin", str(exc))
+    return _done(request, "/", token, message="Signed in as a guest", days=days)
 
 
 @router.post("/auth/signup")
@@ -96,6 +128,7 @@ def verify(
         token = auth.verify(u, code)
     except AuthError as exc:
         return _failed(request, "verify", str(exc), user_id=u)
+    _keep_guest_work(request, u)
     return _done(request, "/", token)
 
 
@@ -118,6 +151,7 @@ def signin(
         return _failed(request, "signin", str(exc), email=email)
     if token is None:
         return _done(request, f"/auth/verify?u={user.id}", message="Confirm your e-mail first")
+    _keep_guest_work(request, user.id)
     return _done(request, "/", token)
 
 

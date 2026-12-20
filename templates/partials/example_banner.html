@@ -1,0 +1,12 @@
+{# Above an example report: what this is, and the shortest way to run your own. #}
+<aside class="example-banner" aria-label="About this example">
+  <p><b>Example report</b> · read-only. Click any citation to see the source passage behind it, or open the
+    Sources, Analysis and Conflicts tabs.</p>
+  {% if signed_in %}
+    <a class="btn primary small" href="/">Research your own topic</a>
+  {% elif guest_mode %}
+    <form method="post" action="/auth/guest"><button class="btn primary small" type="submit">Try your own topic, no sign-up</button></form>
+  {% else %}
+    <a class="btn primary small" href="/auth?mode=signup">Create an account to run your own</a>
+  {% endif %}
+</aside>

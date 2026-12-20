@@ -4,6 +4,7 @@ Flows
   sign up   -> user row (unverified) + 6-digit code in KV (15 min) + e-mail  -> verify -> signed in
   sign in   -> bcrypt check -> login session token in KV (SESSION_TTL_DAYS)  -> cookie
   forgot    -> one-time token in KV (30 min) + e-mail link                     -> reset -> signed in
+  guest     -> throwaway verified user (guest-…@guest.invalid) + short session -> signed in at once
 
 Everything short-lived (codes, tokens, login sessions, rate limits) lives in the key-value
 table (app/auth/store.py), so it expires on its own and a restart never logs anyone out.
@@ -15,6 +16,7 @@ import re
 import secrets
 import uuid
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
 
 import bcrypt
@@ -27,6 +29,8 @@ CODE_TTL = 15 * 60
 RESET_TTL = 30 * 60
 ATTEMPT_WINDOW = 15 * 60
 MAX_ATTEMPTS = 10
+GUEST_DOMAIN = "@guest.invalid"  # .invalid can never be a real address, so no one can sign in as a guest
+GUESTS_PER_HOUR = 20  # new guest accounts one address may make
 
 
 class AuthError(ValueError):
@@ -40,6 +44,10 @@ class User:
     name: str
     verified: bool
 
+    @property
+    def guest(self) -> bool:
+        return self.email.endswith(GUEST_DOMAIN)
+
 
 class UserRepo(Protocol):
     def by_email(self, email: str) -> dict[str, Any] | None: ...
@@ -47,6 +55,8 @@ class UserRepo(Protocol):
     def create(self, user_id: str, email: str, name: str, password_hash: str) -> None: ...
     def set_password(self, user_id: str, password_hash: str) -> None: ...
     def set_verified(self, user_id: str) -> None: ...
+    def guests_before(self, cutoff_iso: str, domain: str) -> list[str]: ...
+    def delete(self, user_id: str) -> None: ...
 
 
 def password_problem(password: str) -> str | None:
@@ -198,6 +208,30 @@ class AuthService:
     def end_session(self, token: str | None) -> None:
         if token:
             self.kv.delete(f"sess:{token}")
+
+    # --- guests ---------------------------------------------------------------------
+    def start_guest(self, client: str, ttl_days: int) -> tuple[User, str]:
+        """A throwaway account, signed in at once: (user, token). Nothing to remember, nothing e-mailed.
+
+        `client` (the caller's address) rate-limits how many guests one machine can make. The login lasts
+        `ttl_days`; `expired_guests` then lists the account so its work can be removed."""
+        if self.kv.incr(f"rl:guest:{client}", 3600) > GUESTS_PER_HOUR:
+            raise AuthError("Too many guest sessions from this network. Try again in an hour, or create an account.")
+        user_id = uuid.uuid4().hex
+        user = User(id=user_id, email=f"guest-{user_id[:12]}{GUEST_DOMAIN}", name="Guest", verified=True)
+        self.users.create(user_id, user.email, user.name, _hash(secrets.token_urlsafe(24)))
+        self.users.set_verified(user_id)
+        token = secrets.token_urlsafe(32)
+        self.kv.set(f"sess:{token}", user_id, ttl_days * 24 * 3600)
+        return user, token
+
+    def expired_guests(self, ttl_days: int) -> list[str]:
+        """Ids of guest accounts older than `ttl_days`: their login has run out, so their work can go."""
+        cutoff = datetime.now(UTC) - timedelta(days=ttl_days)
+        return self.users.guests_before(cutoff.strftime("%Y-%m-%d %H:%M:%S"), GUEST_DOMAIN)
+
+    def remove_user(self, user_id: str) -> None:
+        self.users.delete(user_id)
 
     # --- forgot / reset ------------------------------------------------------------
     def forgot(self, email: str, base_url: str = "") -> None:

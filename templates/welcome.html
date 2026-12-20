@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="{{ url_for('static', path='welcome/pilot.css') }}?v={{ static_v('welcome/pilot.css') }}">
 <script type="importmap">{ "imports": { "three": "{{ url_for('static', path='vendor/three.module.min.js') }}" } }</script>
 </head>
-<body data-signed-in="{{ 'yes' if user or not auth else 'no' }}">
+<body data-signed-in="{{ 'yes' if user or not auth else 'no' }}" data-guest-mode="{{ 'yes' if guest_mode else 'no' }}">
 
 <span data-sc-progress></span>
 <div class="sc-grain" aria-hidden="true"></div>
@@ -65,6 +65,8 @@
             <button type="button" class="chip" data-q="Green hydrogen as an energy source">green hydrogen</button>
           </div>
           <p class="qform__status" id="qstatus" role="status" aria-live="polite"></p>
+          {% if examples %}<p class="qform__examples">Or read a finished one first:
+            <a href="/examples/{{ examples[0].id }}">{{ examples[0].topic }}</a></p>{% endif %}
         </form>
       </div>
       <svg class="dimline" viewBox="0 0 60 600" preserveAspectRatio="none" aria-hidden="true">
@@ -247,13 +249,20 @@
         <p class="sheet-code">Sheet P-6 · Start</p>
         <h2 class="ask__title">Now with your topic.</h2>
         <p class="ask__body">You approve the outline before anything is written, and you can ask for changes to any section afterwards.</p>
+        {% if guest_mode and not user %}<p class="ask__body">No sign-up needed: you start as a guest with {{ guest_report_limit }} free reports, and keep them if you create an account later.</p>{% endif %}
+        {% if examples %}
+        <div class="ask__examples">
+          <p class="qform__label">Finished examples, open to read</p>
+          <ul>{% for e in examples %}<li><a href="/examples/{{ e.id }}">{{ e.topic }}</a> <span>{{ e.sections }} sections · {{ e.sources }} sources</span></li>{% endfor %}</ul>
+        </div>
+        {% endif %}
       </div>
       <form class="askform" id="askform">
         <label for="ask-q" class="qform__label">Topic</label>
         <textarea id="ask-q" name="topic" rows="3" maxlength="300" required>State of electric two-wheelers in India</textarea>
         <div class="askform__row">
           <button type="submit" class="askform__go">Plan the report</button>
-          {% if auth and not user %}<a class="askform__alt" href="/auth?mode=signup">Create an account</a>
+          {% if auth and not user %}{% if not guest_mode %}<a class="askform__alt" href="/auth?mode=signup">Create an account</a>{% endif %}
           <a class="askform__alt" href="/auth">Sign in</a>{% else %}<a class="askform__alt" href="/">Open the workspace</a>{% endif %}
         </div>
         <p class="qform__status" id="ask-status" role="status"></p>

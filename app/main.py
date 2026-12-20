@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
+import html
 import logging
 from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from app import web
+from app import examples, guests, web
 from app.api import chat, documents, research, sessions
 from app.auth.router import COOKIE
 from app.auth.router import router as auth_router
@@ -42,6 +43,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(chat.router)
     application.include_router(documents.router)
     application.include_router(research.router)
+    application.include_router(examples.router)
     application.include_router(web.router)
     application.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
@@ -78,7 +80,8 @@ def build_auth(settings: Settings):  # type: ignore[no-untyped-def]
 
 
 # Anyone may open these without an account. Everything else needs a login cookie.
-PUBLIC_PREFIXES = ("/auth", "/static/", "/health", "/welcome")
+# /examples and /api/examples serve the read-only example reports (app/examples.py): GET only.
+PUBLIC_PREFIXES = ("/auth", "/static/", "/health", "/welcome", "/examples", "/api/examples")
 
 
 async def require_login(request: Request, call_next):  # type: ignore[no-untyped-def]
@@ -90,6 +93,11 @@ async def require_login(request: Request, call_next):  # type: ignore[no-untyped
         if path.startswith("/api/") or request.headers.get("HX-Request"):
             return JSONResponse({"detail": "Sign in required"}, status_code=401, headers={"HX-Redirect": "/auth"})
         return RedirectResponse("/auth", status_code=303)
+    refused = guests.gate(request)  # a guest past their allowance, or uploading to the shared library
+    if refused:
+        if request.headers.get("HX-Request"):
+            return HTMLResponse(f'<p class="notice bad">{html.escape(refused)}</p>', status_code=200)
+        return JSONResponse({"detail": refused}, status_code=403)
     return await call_next(request)
 
 

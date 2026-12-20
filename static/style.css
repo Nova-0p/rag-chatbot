@@ -930,3 +930,29 @@ ul.derived, ol.derived { margin: 10px 0 0; padding-left: 20px; display: grid; ga
   .ev-topic .ev-plot, .ev-topic .ev-ticks { grid-column: 1; }
   .ev-axis > span:first-child { display: none; }
 }
+
+/* ---- guest mode (app/guests.py) ---- */
+.guest-box { margin-top: auto; padding: 10px 8px; border-top: 1px solid var(--line); font-size: 12px; line-height: 1.45; color: var(--muted); }
+.guest-box p { margin: 0 0 8px; }
+.guest-box b { color: var(--text); font-weight: 500; }
+.guest-box + .account { margin-top: 0; }
+
+/* ---- example reports (app/examples.py): read-only ---- */
+.example-banner { display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; margin: 0 0 20px; padding: 10px 12px;
+  border-left: 3px solid var(--accent); background: color-mix(in oklab, var(--accent) 7%, transparent); font-size: 14px; }
+.example-banner p { margin: 0; flex: 1 1 280px; }
+.example-banner form { margin: 0; }
+.read-only #composer,
+.read-only .sec-head .menu,
+.read-only [data-act],
+.read-only [data-resume],
+.read-only [data-analyse],
+.read-only [data-cf-toggle],
+.read-only [data-cf-run],
+.read-only [data-cf-apply],
+.read-only [data-cf-find],
+.read-only [data-cf-dismiss],
+.read-only [data-cf-restore] { display: none !important; }
+@media print { .example-banner { display: none; } }
+.guest-note { font-size: 14px; color: var(--text-2); padding: 8px 12px; border-left: 3px solid var(--accent); background: color-mix(in oklab, var(--accent) 6%, transparent); }
+.guest-note a { color: var(--accent); }

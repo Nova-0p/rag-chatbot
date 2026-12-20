@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 
-from app import eval_dashboard, starters
+from app import eval_dashboard, examples, guests, starters
 from app.config import Settings
 from app.deps import Components, UserSessions, get_components, get_store, is_mine, user_id_of
 from app.services import UploadError, run_chat_turn, save_and_index_upload
@@ -37,12 +37,34 @@ def _redirect(request: Request, url: str) -> Response:
     return RedirectResponse(url, status_code=status.HTTP_303_SEE_OTHER)
 
 
+def _public(request: Request) -> dict[str, Any]:
+    """What every page needs, signed in or not: who is here, the example reports, the guest allowance."""
+    settings = request.app.state.settings
+    auth_on = request.app.state.auth is not None
+    return {
+        "user": getattr(request.state, "user", None),
+        "auth": auth_on,
+        "guest_mode": auth_on and settings.guest_mode,
+        "guest_report_limit": settings.guest_report_limit,
+        "guest": guests.allowance(request),  # None unless the visitor is a guest
+        "examples": examples.summaries(settings),
+    }
+
+
 def _shell(request: Request, store: UserSessions, components: Components) -> dict[str, Any]:
     """What every signed-in page needs for its sidebar: the user, their reports and their chats."""
     reports = components.research.summaries(user_id_of(request)) if components.research else []
     # report chats live inside their report, and the research box keeps its own hidden conversation
     chats = [s for s in store.list() if not s.report_id and s.kind == "chat"]
-    return {"user": getattr(request.state, "user", None), "reports": reports, "sessions": chats}
+    return {**_public(request), "reports": reports, "sessions": chats, "signed_in": True}
+
+
+def shell_for(request: Request) -> dict[str, Any]:
+    """The sidebar for a page anyone may open (an example report): the full one when signed in (or when
+    accounts are off), else only the examples and a way in."""
+    if getattr(request.state, "user", None) is None and request.app.state.auth is not None:
+        return {**_public(request), "reports": [], "sessions": [], "signed_in": False}
+    return _shell(request, get_store(request), get_components(request))
 
 
 def _chat_page(request: Request, store: UserSessions, components: Components, session_id: str | None) -> HTMLResponse:
@@ -87,8 +109,7 @@ def evals_page(
 
 @router.get("/welcome", response_class=HTMLResponse)
 def welcome(request: Request) -> HTMLResponse:
-    context = {"user": getattr(request.state, "user", None), "auth": request.app.state.auth is not None}
-    return templates.TemplateResponse(request, "welcome.html", context)
+    return templates.TemplateResponse(request, "welcome.html", _public(request))
 
 
 @router.get("/research/{report_id}", response_class=HTMLResponse)
@@ -106,7 +127,12 @@ def research_page(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Report not found") from None
     if not is_mine(report.get("user_id"), user_id_of(request)):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Report not found")
-    context = {**_shell(request, store, components), "report_id": report_id, "topic": report["topic"]}
+    context = {
+        **_shell(request, store, components),
+        "report_id": report_id,
+        "topic": report["topic"],
+        "api_base": f"/api/research/{report_id}",
+    }
     return templates.TemplateResponse(request, "research_report.html", context)
 
 

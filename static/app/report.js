@@ -2,7 +2,10 @@
 (() => {
   const { animate, stagger } = window.Motion || {};
   const calm = !animate || matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const ID = document.getElementById("work").dataset.report;
+  const WORK = document.getElementById("work");
+  const ID = WORK.dataset.report;
+  const BASE = WORK.dataset.api || "/api/research/" + ID;
+  const READ_ONLY = WORK.dataset.readonly === "yes";  // an example report (app/examples.py): nothing can change
   const BUSY = ["planning", "researching", "revising"];
   const STATUS = {
     planning: "Planning", awaiting_outline: "Needs your review", researching: "Researching", revising: "Revising",
@@ -57,7 +60,10 @@
       options.headers = { "Content-Type": "application/json" };
       options.body = JSON.stringify(options.body);
     }
-    const response = await fetch("/api/research/" + ID + path, options);
+    if (READ_ONLY && (options.method || "GET") !== "GET") {
+      throw new Error("This is an example report. Start your own report to try this.");
+    }
+    const response = await fetch(BASE + path, options);
     if (response.status === 401) { location.href = "/auth"; return {}; }
     const data = response.status === 204 ? {} : await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Request failed");
@@ -127,7 +133,7 @@
     state.drawn = key;
     drawSheet();
     drawSide();
-    composer.hidden = report.status !== "ready";
+    composer.hidden = READ_ONLY || report.status !== "ready";
     autoCheckConflicts();
   }
 
@@ -311,7 +317,7 @@
           <button type="button" data-act="replace_sources" data-id="${item.id}">Find better sources</button>
           <button type="button" data-act="rewrite" data-id="${item.id}">Rewrite with instructions</button>
           <button type="button" data-act="regenerate" data-id="${item.id}">Regenerate</button>`;
-    const tools = report.status === "ready" && section ? `<details class="menu">
+    const tools = report.status === "ready" && section && !READ_ONLY ? `<details class="menu">
         <summary class="icon-btn" aria-label="Change this section" title="Change this section">
           <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
         </summary>
@@ -885,7 +891,7 @@
   // ON and never checked, or the report text changed since the last check: check again, once per change.
   function autoCheckConflicts() {
     const report = state.report;
-    if (!conflictsOn() || report.status !== "ready" || state.cf.running) return;
+    if (READ_ONLY || !conflictsOn() || report.status !== "ready" || state.cf.running) return;
     const view = report.conflicts;
     if (view.checked_at && !view.stale) return;
     const key = report.updated_at + JSON.stringify(scopeDraft());

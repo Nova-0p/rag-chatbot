@@ -106,6 +106,10 @@ class UserMemoryStore:
             json.dump({**data, "updated_at": utc_now()}, fh, indent=2, ensure_ascii=False)
         os.replace(tmp, self._path(user_id))
 
+    def delete(self, user_id: str | None) -> None:
+        with self._lock:
+            self._path(user_id).unlink(missing_ok=True)
+
     def for_user(self, user_id: str | None) -> UserMemory:
         return UserMemory(self, user_id)
 

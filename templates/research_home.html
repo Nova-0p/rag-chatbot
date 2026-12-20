@@ -19,6 +19,11 @@
         <section class="intro" id="intro">
           <h1>What should we research?</h1>
           <p>ResearchPilot plans an outline for you to approve, reads the web, writes a cited report and removes any sentence its sources do not back.</p>
+          {% if guest %}
+          <p class="guest-note">You're trying it as a guest: <b>{{ guest.reports_left }} of {{ guest.report_limit }} reports left</b>.
+            {% if examples %}Want to see a finished one first? Open <a href="/examples/{{ examples[0].id }}">an example report</a>.{% endif %}
+            <a href="/auth?mode=signup">Create an account</a> to keep your work.</p>
+          {% endif %}
           <div class="starters">
             {% for topic in starters %}
             <button type="button" class="starter" data-topic="{{ topic }}">{{ topic }}</button>

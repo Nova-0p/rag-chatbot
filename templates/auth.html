@@ -39,6 +39,7 @@
         <span class="desk-ink" id="desk-ink" aria-hidden="true"></span>
       </div>
 
+      {% if is_guest %}<p class="desk-note">Your guest reports and chats move to the account you create or sign in to.</p>{% endif %}
       <p class="desk-error" id="desk-error" role="alert" {% if not error %}hidden{% endif %}>{{ error or "" }}</p>
       <p class="desk-note" id="desk-note" role="status" {% if mode != "sent" %}hidden{% endif %}>If that address has an account, a reset link is on its way. Check your inbox and spam.</p>
 
@@ -100,6 +101,13 @@
         </form>
       </div>
     </div>
+    {% if guest_mode and not is_guest %}
+    <form class="desk-guest" method="post" action="/auth/guest">
+      <span>Just looking?</span>
+      <button class="kbtn" type="submit"><span>Continue as guest</span></button>
+      <small>No e-mail or password. You get a few free reports, and keep them if you sign up later.</small>
+    </form>
+    {% endif %}
     <a class="desk-back" href="/welcome">See how a report is built first</a>
   </section>
 </main>

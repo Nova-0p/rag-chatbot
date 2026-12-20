@@ -106,6 +106,31 @@ def conflict_view(report: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def present(report: dict[str, Any], running: bool = False, finishing: bool = False) -> dict[str, Any]:
+    """A saved report as the page reads it: source numbers, the conflict view, what is out of date.
+
+    `running` / `finishing`: whether this process is still writing it / analysing it. A report saved
+    mid-run that is not running here was cut off by a restart (its checkpoint can resume it).
+    Also used for the read-only example reports (app/examples.py), which never run."""
+    if report["status"] in BUSY and not running:
+        report["status"] = "interrupted"
+    report["numbers"] = number_sources(report)
+    analysis = report.get("analysis") or {}
+    report["analysis_stale"] = bool(analysis) and analysis.get("fingerprint") != report_fingerprint(report)
+    report["conflicts"] = conflict_view(report)
+    basis = body_basis(report["outline"], report["sections"])
+    for item in report["outline"]:
+        section = report["sections"].get(item["id"])
+        if is_synthesis(item) and section:
+            section["stale"] = bool(section.get("basis")) and section["basis"] != basis  # body changed since
+    report["has_synthesis"] = any(is_synthesis(item) for item in report["outline"])
+    report.pop("verification", None)  # saved by an older version (the fact-check tab, now removed)
+    post = report.get("post") or {}
+    if post.get("state") == "running" and not finishing:
+        report["post"] = {**post, "state": "interrupted"}  # the server restarted during the pass
+    return report
+
+
 class ResearchService:
     def __init__(self, settings: Settings, deps: Deps, checkpointer: Any, chunker: Any, vector_store: Any) -> None:
         self.settings = settings
@@ -123,23 +148,8 @@ class ResearchService:
     # ------------------------------------------------------------------ reading
     def get(self, report_id: str) -> dict[str, Any]:
         report = self.store.get(report_id)
-        if report["status"] in BUSY and report_id not in self.active:
-            report["status"] = "interrupted"  # the server restarted mid-run; the checkpoint can resume it
-        report["numbers"] = number_sources(report)
-        analysis = report.get("analysis") or {}
-        report["analysis_stale"] = bool(analysis) and analysis.get("fingerprint") != report_fingerprint(report)
-        report["conflicts"] = conflict_view(report)
-        basis = body_basis(report["outline"], report["sections"])
-        for item in report["outline"]:
-            section = report["sections"].get(item["id"])
-            if is_synthesis(item) and section:
-                section["stale"] = bool(section.get("basis")) and section["basis"] != basis  # body changed since
-        report["has_synthesis"] = any(is_synthesis(item) for item in report["outline"])
-        report.pop("verification", None)  # saved by an older version (the fact-check tab, now removed)
-        post = report.get("post") or {}
-        if post.get("state") == "running" and report_id not in self.finishing and report_id not in self.active:
-            report["post"] = {**post, "state": "interrupted"}  # the server restarted during the pass
-        return report
+        live = report_id in self.active
+        return present(report, running=live, finishing=live or report_id in self.finishing)
 
     def summaries(self, user_id: str | None = None) -> list[dict[str, Any]]:
         keys = ("id", "topic", "status", "created_at", "updated_at", "trust")

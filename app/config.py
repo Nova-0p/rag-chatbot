@@ -88,6 +88,10 @@ class Settings:
     brevo_sender_name: str = "ResearchPilot"
     app_base_url: str = "http://127.0.0.1:8000"
     session_ttl_days: int = 14
+    guest_mode: bool = True  # with accounts on: "Continue as guest" makes a throwaway account in one click
+    guest_report_limit: int = 3  # reports one guest may start
+    guest_action_limit: int = 40  # other model calls one guest may make (chat messages, revisions, analysis...)
+    guest_ttl_days: int = 3  # a guest's login, and then its reports and chats, are removed after this
 
     @property
     def checkpoint_db(self) -> Path:
@@ -97,6 +101,11 @@ class Settings:
     @property
     def accounts_db(self) -> Path:
         return self.data_dir / "accounts.sqlite"
+
+    @property
+    def examples_dir(self) -> Path:
+        """Finished reports shipped with the project, open to everyone read-only (see app/examples.py)."""
+        return PROJECT_ROOT / "examples"
 
     @property
     def research_dir(self) -> Path:
@@ -151,6 +160,10 @@ def load_settings() -> Settings:
         brevo_sender_name=os.getenv("BREVO_SENDER_NAME", "ResearchPilot"),
         app_base_url=os.getenv("APP_BASE_URL", "http://127.0.0.1:8000").rstrip("/"),
         session_ttl_days=_env_int("SESSION_TTL_DAYS", 14),
+        guest_mode=_env_bool("GUEST_MODE", True),
+        guest_report_limit=_env_int("GUEST_REPORT_LIMIT", 3),
+        guest_action_limit=_env_int("GUEST_ACTION_LIMIT", 40),
+        guest_ttl_days=_env_int("GUEST_TTL_DAYS", 3),
     )
 
 

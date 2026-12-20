@@ -444,22 +444,23 @@ function setTopic(text) {
   $$(".chip").forEach((chip) => chip.classList.toggle("is-on", chip.dataset.q === text));
 }
 
+// Never starts a report from here: the topic is carried to the new-report screen,
+// where the user reviews it and presses Start themselves.
+const guestMode = document.body.dataset.guestMode === "yes";
+
 async function startReport(text, status, button) {
   text = text.trim();
   if (text.length < 4) { status.textContent = "Type a topic of at least 4 characters."; return; }
-  if (!signedIn) {
-    sessionStorage.setItem("pilot-topic", text);  // picked up on the new-report screen after sign-up
-    location.href = "/auth?mode=signup";
-    return;
-  }
+  sessionStorage.setItem("pilot-topic", text);  // picked up by the new-report screen (static/app/home.js)
+  if (signedIn) { location.href = "/"; return; }
+  if (!guestMode) { location.href = "/auth?mode=signup"; return; }
+  // No account needed: sign in as a guest (app/guests.py), then open the new-report screen.
   button.disabled = true;
-  status.textContent = "Planning the outline";
-  const response = await fetch("/api/research", {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ topic: text }),
-  });
-  if (response.ok) { location.href = "/research/" + (await response.json()).id; return; }
-  const body = await response.json().catch(() => ({}));
-  status.textContent = typeof body.detail === "string" ? body.detail : "That topic could not be started.";
+  status.textContent = "Opening the workspace";
+  const response = await fetch("/auth/guest", { method: "POST", headers: { Accept: "application/json" } }).catch(() => null);
+  const body = response ? await response.json().catch(() => ({})) : {};
+  if (response && response.ok) { location.href = body.next || "/"; return; }
+  status.textContent = body.error || "Could not open a guest session. Try again, or create an account.";
   button.disabled = false;
 }
 
