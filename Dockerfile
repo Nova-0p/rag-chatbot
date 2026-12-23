@@ -1,4 +1,4 @@
-# ResearchPilot as one container: used by Render (render.yaml), and works the same on Railway or Fly.io.
+# ResearchPilot as one container: used by Render (render.yaml) and Hugging Face Spaces, and works the same on Railway or Fly.io.
 #   docker build -t researchpilot . && docker run -p 8000:8000 --env-file .env -v pilot-data:/data researchpilot
 FROM python:3.12-slim
 
@@ -25,6 +25,10 @@ RUN python -c "from fastembed import TextEmbedding; TextEmbedding('BAAI/bge-smal
 
 # Everything the app writes (accounts, reports, chats, checkpoints, vector index) goes under DATA_DIR.
 # Mount a persistent disk there, or it is lost on every deploy.
+# Hugging Face Spaces runs the container as user 1000, not root: let any user write the data, the model cache
+# and a home folder (some libraries keep caches under ~). On Render it still runs as root and nothing changes.
+ENV HOME=/home/user
+RUN mkdir -p /data /home/user && chmod -R a+rwX /data /home/user /opt/fastembed
 VOLUME ["/data"]
 EXPOSE 8000
 
