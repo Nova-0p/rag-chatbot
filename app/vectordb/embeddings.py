@@ -65,17 +65,21 @@ class Backend(Protocol):
 class FastEmbedBackend:
     """Runs an embedding model locally on this machine (no API key, no network calls)."""
 
-    def __init__(self, model: str) -> None:
+    def __init__(self, model: str, batch_size: int = 16, threads: int = 0) -> None:
         # Imported here, not at the top of the file, so the app can start
         # without fastembed installed when a different backend is in use.
         from fastembed import TextEmbedding
 
         # Downloads the model on first use, then loads it from the local cache.
-        self.model = TextEmbedding(model)
+        # threads=None lets the model use every CPU core.
+        self.model = TextEmbedding(model, threads=threads or None)
+        # fastembed's default batch is 256 texts, which can need ~2 GB of memory for long chunks
+        # and gets the server killed on a 512 MB host. A small batch is barely slower.
+        self.batch_size = batch_size
 
     def embed(self, texts: list[str]) -> list[list[float]]:
         # fastembed yields numpy arrays; convert each one to a plain Python list.
-        return [vector.tolist() for vector in self.model.embed(texts)]
+        return [vector.tolist() for vector in self.model.embed(texts, batch_size=self.batch_size)]
 
 
 class HashBackend:
@@ -122,7 +126,7 @@ class OpenAIBackend:
         return self.model.embed_documents(texts)
 
 
-def _backend(name: str) -> Backend:
+def _backend(name: str, batch_size: int = 16, threads: int = 0) -> Backend:
     """Build the backend described by an EMBEDDING_MODEL value such as "openai:text-embedding-3-small"."""
     # Split "kind:model" at the first colon.
     #   "fastembed:BAAI/bge-small-en-v1.5" -> kind="fastembed", model="BAAI/bge-small-en-v1.5"
@@ -133,7 +137,7 @@ def _backend(name: str) -> Backend:
         return HashBackend()
     if kind == "fastembed":
         # `model or ...` falls back to a default when only "fastembed" was given.
-        return FastEmbedBackend(model or "BAAI/bge-small-en-v1.5")
+        return FastEmbedBackend(model or "BAAI/bge-small-en-v1.5", batch_size, threads)
     if kind == "openai":
         return OpenAIBackend(model or "text-embedding-3-small")
     return OpenAIBackend(name)  # a bare name is treated as an OpenAI model, as before
@@ -145,9 +149,9 @@ def _backend(name: str) -> Backend:
 class Embedder:
     """What the rest of the app uses. Wraps a backend and adds tracing."""
 
-    def __init__(self, model: str) -> None:
+    def __init__(self, model: str, batch_size: int = 16, threads: int = 0) -> None:
         self.name = model  # the full EMBEDDING_MODEL string, e.g. "hash"
-        self.backend = _backend(model)
+        self.backend = _backend(model, batch_size, threads)
 
     @cached_property
     def dimension(self) -> int:
@@ -182,4 +186,7 @@ def get_embedder() -> Embedder:
     same object is returned every time after that, so the model is only loaded
     once.
     """
-    return Embedder(get_settings().embedding_model or DEFAULT_MODEL)
+    settings = get_settings()
+    return Embedder(
+        settings.embedding_model or DEFAULT_MODEL, settings.embedding_batch_size, settings.embedding_threads
+    )

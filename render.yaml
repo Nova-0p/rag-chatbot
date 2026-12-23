@@ -19,6 +19,10 @@ services:
         value: /data
       - key: RESEARCH_PARALLEL_SECTIONS   # one section at a time: less memory, fits the free plan better
         value: "1"
+      - key: EMBEDDING_THREADS   # one thread: lowest memory for the local embedding model on 512 MB
+        value: "1"
+      - key: MALLOC_ARENA_MAX    # fewer memory pools per thread in glibc: less wasted memory over time
+        value: "2"
       - key: AUTH_ENABLED
         value: "true"
       - key: GUEST_MODE

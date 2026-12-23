@@ -53,6 +53,10 @@ class Settings:
     llm_provider: str = "anthropic"
     llm_model: str = ""
     embedding_model: str = ""
+    # Local (fastembed) model only. Texts embedded per step: memory grows with it (256 peaks near 2 GB,
+    # 16 stays under 400 MB). Threads: 0 = all CPU cores; 1 keeps memory lowest on a small server.
+    embedding_batch_size: int = 16
+    embedding_threads: int = 0
     max_upload_bytes: int = 5 * 1024 * 1024
     allowed_upload_suffixes: tuple[str, ...] = field(default=(".md", ".txt"))
 
@@ -132,6 +136,8 @@ def load_settings() -> Settings:
         llm_provider=os.getenv("LLM_PROVIDER", "anthropic"),
         llm_model=os.getenv("LLM_MODEL", ""),
         embedding_model=os.getenv("EMBEDDING_MODEL", ""),
+        embedding_batch_size=max(1, _env_int("EMBEDDING_BATCH_SIZE", 16)),
+        embedding_threads=max(0, _env_int("EMBEDDING_THREADS", 0)),
         smart_routing=_env_bool("SMART_ROUTING", True),
         always_retrieve=_env_bool("ALWAYS_RETRIEVE", False),
         guardrails=_env_bool("GUARDRAILS", True),
