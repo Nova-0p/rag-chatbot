@@ -47,7 +47,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(web.router)
     application.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
-    @application.get("/health", tags=["meta"])
+    # HEAD too: uptime monitors (UptimeRobot) check with HEAD, and a 405 would count as "down".
+    @application.api_route("/health", methods=["GET", "HEAD"], tags=["meta"])
     def health() -> dict[str, object]:
         return {
             "status": "ok",

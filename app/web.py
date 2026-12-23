@@ -78,7 +78,7 @@ def _chat_page(request: Request, store: UserSessions, components: Components, se
     return templates.TemplateResponse(request, "index.html", context)
 
 
-@router.get("/", response_class=HTMLResponse)
+@router.api_route("/", methods=["GET", "HEAD"], response_class=HTMLResponse)  # HEAD: uptime monitors
 def home(
     request: Request,
     store: UserSessions = Depends(get_store),

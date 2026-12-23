@@ -172,3 +172,8 @@ def test_example_reports_open_without_an_account(client: TestClient, settings: S
 def test_an_unknown_example_is_a_404(client: TestClient) -> None:
     assert client.get("/examples/000000000000").status_code == 404
     assert client.get("/api/examples/nope").status_code == 404
+
+
+def test_uptime_monitors_can_check_with_head(client: TestClient) -> None:
+    assert client.head("/health").status_code == 200
+    assert client.head("/").status_code == 200
